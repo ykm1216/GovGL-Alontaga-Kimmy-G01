@@ -463,3 +463,58 @@ class FormValidationTests(TestCase):
         )
         self.assertContains(response, "Enter the received quotation amount.")
         self.assertFalse(application.quotations.exists())
+
+
+class OwnershipTests(TestCase):
+    def setUp(self):
+        self.owner = CustomUser.objects.create_user(
+            username="alice", password="Test-password-123", email="alice@example.com"
+        )
+        self.intruder = CustomUser.objects.create_user(
+            username="mallory", password="Test-password-123", email="mallory@example.com"
+        )
+        self.application = create_application(self.owner)
+
+    def test_other_patient_cannot_edit_delete_or_submit(self):
+        self.client.force_login(self.intruder)
+        pk = self.application.pk
+        self.assertEqual(self.client.get(reverse("application_edit", args=[pk])).status_code, 404)
+        for name in ("application_delete", "application_submit", "quotation_create"):
+            with self.subTest(view=name):
+                response = self.client.post(reverse(name, args=[pk]))
+                self.assertEqual(response.status_code, 404)
+        self.assertTrue(GuaranteeApplication.objects.filter(pk=pk).exists())
+
+    def test_other_patient_cannot_remove_owners_quotation(self):
+        quotation = ApplicationQuotation.objects.create(
+            application=self.application, supplier="Pharmacy", items="Medicine"
+        )
+        self.client.force_login(self.intruder)
+        response = self.client.post(
+            reverse("quotation_delete", args=[self.application.pk, quotation.pk])
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(ApplicationQuotation.objects.filter(pk=quotation.pk).exists())
+
+    def test_submitted_application_cannot_be_edited_or_deleted(self):
+        self.application.status = GuaranteeApplication.Status.SUBMITTED
+        self.application.save(update_fields=("status",))
+        self.client.force_login(self.owner)
+        detail = reverse("application_detail", args=[self.application.pk])
+
+        response = self.client.post(
+            reverse("application_edit", args=[self.application.pk]),
+            {"patient_name": "Changed"},
+        )
+        self.assertRedirects(response, detail)
+        response = self.client.post(reverse("application_delete", args=[self.application.pk]))
+        self.assertRedirects(response, detail)
+
+        self.application.refresh_from_db()
+        self.assertEqual(self.application.patient_name, "Jamie Cruz")
+
+    def test_delete_does_not_accept_get_requests(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("application_delete", args=[self.application.pk]))
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(GuaranteeApplication.objects.filter(pk=self.application.pk).exists())
