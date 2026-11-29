@@ -1,0 +1,83 @@
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import CustomUser
+
+
+def registration_data(**overrides):
+    data = {
+        "first_name": "Ana",
+        "last_name": "Reyes",
+        "username": "anareyes",
+        "email": "ana@example.com",
+        "contact_number": "09171234567",
+        "password1": "Strong-pass-2026",
+        "password2": "Strong-pass-2026",
+    }
+    data.update(overrides)
+    return data
+
+
+class RegistrationTests(TestCase):
+    def test_sign_up_always_creates_a_patient_even_if_role_is_posted(self):
+        response = self.client.post(reverse("register"), registration_data(role="ADMIN"))
+        self.assertRedirects(response, reverse("login"))
+        user = CustomUser.objects.get(username="anareyes")
+        self.assertEqual(user.role, CustomUser.Role.PATIENT)
+        self.assertNotEqual(user.password, "Strong-pass-2026")  # stored hashed
+
+    def test_duplicate_email_and_mismatched_passwords_are_rejected(self):
+        CustomUser.objects.create_user(
+            username="existing", password="Test-password-123", email="ana@example.com"
+        )
+        response = self.client.post(
+            reverse("register"),
+            registration_data(email="ANA@example.com", password2="Different-pass-1"),
+        )
+        form = response.context["form"]
+        self.assertIn("email", form.errors)
+        self.assertIn("password2", form.errors)
+        self.assertFalse(CustomUser.objects.filter(username="anareyes").exists())
+
+    def test_invalid_mobile_number_is_rejected(self):
+        response = self.client.post(reverse("register"), registration_data(contact_number="12345"))
+        self.assertIn("contact_number", response.context["form"].errors)
+
+
+class RoleAccessTests(TestCase):
+    def setUp(self):
+        self.patient = CustomUser.objects.create_user(
+            username="pat", password="Test-password-123", email="pat@example.com"
+        )
+        self.admin = CustomUser.objects.create_user(
+            username="adm",
+            password="Test-password-123",
+            email="adm@example.com",
+            role=CustomUser.Role.ADMIN,
+        )
+
+    def test_patient_cannot_open_admin_dashboard(self):
+        self.client.force_login(self.patient)
+        response = self.client.get(reverse("admin_dashboard"))
+        self.assertRedirects(response, reverse("dashboard"), target_status_code=302)
+
+    def test_admin_cannot_open_patient_dashboard(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("patient_dashboard"))
+        self.assertRedirects(response, reverse("dashboard"), target_status_code=302)
+
+    def test_profile_update_cannot_change_role(self):
+        self.client.force_login(self.patient)
+        self.client.post(
+            reverse("profile"),
+            {
+                "first_name": "Pat",
+                "last_name": "Cruz",
+                "email": "pat@example.com",
+                "contact_number": "09171234567",
+                "role": "ADMIN",
+            },
+        )
+        self.patient.refresh_from_db()
+        self.assertEqual(self.patient.first_name, "Pat")
+        self.assertEqual(self.patient.role, CustomUser.Role.PATIENT)
