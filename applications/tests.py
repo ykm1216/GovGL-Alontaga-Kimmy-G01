@@ -410,3 +410,56 @@ class LoginRequiredTests(TestCase):
                 self.assertEqual(response.status_code, 302)
         application.refresh_from_db()
         self.assertEqual(application.status, GuaranteeApplication.Status.DRAFT)
+
+
+class FormValidationTests(TestCase):
+    def setUp(self):
+        self.patient = CustomUser.objects.create_user(
+            username="validator",
+            password="Test-password-123",
+            email="validator@example.com",
+            role=CustomUser.Role.PATIENT,
+        )
+        self.client.force_login(self.patient)
+        self.valid_data = {
+            "program": GuaranteeApplication.Program.DSWD,
+            "assistance_type": GuaranteeApplication.AssistanceType.MEDICINES,
+            "patient_name": "Ana Reyes",
+            "hospital": "Vicente Sotto Hospital",
+            "city": "Cebu City",
+            "diagnosis": "Pneumonia",
+            "amount_requested": "12000.00",
+        }
+
+    def test_valid_application_is_saved_for_the_logged_in_user(self):
+        response = self.client.post(reverse("application_create"), self.valid_data)
+        application = GuaranteeApplication.objects.get()
+        self.assertRedirects(response, reverse("application_detail", args=[application.pk]))
+        self.assertEqual(application.user, self.patient)
+        self.assertEqual(application.status, GuaranteeApplication.Status.DRAFT)
+
+    def test_zero_or_negative_amount_is_rejected(self):
+        for amount in ("0", "-50"):
+            with self.subTest(amount=amount):
+                data = {**self.valid_data, "amount_requested": amount}
+                response = self.client.post(reverse("application_create"), data)
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.context["form"].errors["amount_requested"])
+        self.assertFalse(GuaranteeApplication.objects.exists())
+
+    def test_missing_required_fields_are_rejected(self):
+        response = self.client.post(reverse("application_create"), {})
+        form = response.context["form"]
+        for field in ("program", "assistance_type", "patient_name", "hospital", "amount_requested"):
+            self.assertIn(field, form.errors)
+        self.assertFalse(GuaranteeApplication.objects.exists())
+
+    def test_received_quotation_without_amount_shows_error(self):
+        application = create_application(self.patient)
+        response = self.client.post(
+            reverse("quotation_create", args=[application.pk]),
+            {"supplier": "Pharmacy", "items": "Medicine", "status": "RECEIVED"},
+            follow=True,
+        )
+        self.assertContains(response, "Enter the received quotation amount.")
+        self.assertFalse(application.quotations.exists())
