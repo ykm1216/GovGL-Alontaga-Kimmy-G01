@@ -372,3 +372,41 @@ class DataIntegrityTests(TestCase):
         self.assertEqual(response.context["total_users"], 2)
         self.assertEqual(response.context["total_patients"], 1)
         self.assertEqual(response.context["total_admins"], 1)
+
+
+class LoginRequiredTests(TestCase):
+    """Logged-out visitors are sent to the login page from every core page."""
+
+    def test_core_pages_redirect_anonymous_users_to_login(self):
+        owner = CustomUser.objects.create_user(
+            username="owner2", password="Test-password-123", email="owner2@example.com"
+        )
+        application = create_application(owner)
+        protected = [
+            reverse("application_list"),
+            reverse("application_create"),
+            reverse("application_detail", args=[application.pk]),
+            reverse("application_edit", args=[application.pk]),
+            reverse("review_list"),
+            reverse("review_detail", args=[application.pk]),
+            reverse("dashboard"),
+            reverse("profile"),
+        ]
+        login_url = reverse("login")
+        for url in protected:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(response.url.startswith(f"{login_url}?next="))
+
+    def test_anonymous_post_cannot_submit_or_delete(self):
+        owner = CustomUser.objects.create_user(
+            username="owner3", password="Test-password-123", email="owner3@example.com"
+        )
+        application = create_application(owner)
+        for name in ("application_submit", "application_delete"):
+            with self.subTest(view=name):
+                response = self.client.post(reverse(name, args=[application.pk]))
+                self.assertEqual(response.status_code, 302)
+        application.refresh_from_db()
+        self.assertEqual(application.status, GuaranteeApplication.Status.DRAFT)
