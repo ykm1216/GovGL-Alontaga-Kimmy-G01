@@ -47,7 +47,7 @@
               <button type="submit" class="btn small">Upload</button>
             </form>
             {% if item.document %}
-            <form method="post" action="{% url 'document_delete' application.pk item.document.pk %}">
+            <form method="post" action="{% url 'document_delete' application.pk item.document.pk %}" onsubmit="return confirm('Remove this document? This cannot be undone.');">
               {% csrf_token %}<button type="submit" class="text-button">Remove</button>
             </form>
             {% endif %}
@@ -72,7 +72,7 @@
             <td>{% if quotation.amount %}PHP {{ quotation.amount|floatformat:2 }}{% else %}-{% endif %}</td>
             <td>{% if quotation.file %}<a href="{% url 'quotation_download' quotation.pk %}">Open file</a>{% else %}-{% endif %}</td>
             {% if application.status == "DRAFT" %}
-            <td><form method="post" action="{% url 'quotation_delete' application.pk quotation.pk %}">{% csrf_token %}<button class="text-button" type="submit">Remove</button></form></td>
+            <td><form method="post" action="{% url 'quotation_delete' application.pk quotation.pk %}" onsubmit="return confirm('Remove this quotation? This cannot be undone.');">{% csrf_token %}<button class="text-button" type="submit">Remove</button></form></td>
             {% endif %}
           </tr>
           {% endfor %}
