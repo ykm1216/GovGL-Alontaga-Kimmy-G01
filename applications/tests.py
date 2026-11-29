@@ -133,6 +133,21 @@ class ApplicationWorkflowTests(TestCase):
             self.assertEqual(admin_download.status_code, 200)
             admin_download.close()
 
+    def test_remove_buttons_ask_for_confirmation(self):
+        application = create_application(self.patient)
+        ApplicationDocument.objects.create(
+            application=application,
+            kind=ApplicationDocument.Kind.PATIENT_ID,
+            file="example.pdf",
+        )
+        ApplicationQuotation.objects.create(
+            application=application, supplier="Pharmacy", items="Medicine"
+        )
+        response = self.client.get(reverse("application_detail", args=[application.pk]))
+        self.assertContains(response, "Remove this document?")
+        self.assertContains(response, "Remove this quotation?")
+        self.assertContains(response, "Delete this draft application?")
+
     def test_patient_cannot_open_administrator_review_queue(self):
         response = self.client.get(reverse("review_list"))
         self.assertEqual(response.status_code, 302)
