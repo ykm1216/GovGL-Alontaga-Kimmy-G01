@@ -74,6 +74,29 @@ The program and document requirements are reference information for this academi
    ```
 8. Uploaded application files are served from `media/` during local development. Keep that folder private in production and configure private storage before deploying.
 
+## Running the Tests
+The project has 33 automated tests in `accounts/tests.py` and `applications/tests.py`.
+Django creates a separate, temporary test database, so your real data is never touched.
+
+1. Activate the virtual environment and make sure `.env` points to your PostgreSQL / Supabase database
+   (the database user needs permission to create the test database).
+2. Run all tests:
+   ```
+   python manage.py test
+   ```
+3. Run one app or one test class:
+   ```
+   python manage.py test accounts
+   python manage.py test applications.tests.OwnershipTests
+   ```
+
+A passing run ends with `OK`. The tests cover:
+- valid and invalid input (application, quotation, registration and upload validation)
+- login required on every core page
+- role access (patients cannot open admin pages and admins cannot open patient pages)
+- blocked access to another user's applications, documents and quotations
+- database constraints, file cleanup and the custom 404 / 500 / expired-form pages
+
 ## Project Structure
 ```
 accounts/    registration, login, logout, dashboards, profile
