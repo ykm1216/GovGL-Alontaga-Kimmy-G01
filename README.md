@@ -7,7 +7,7 @@ GovGL helps Filipino families track Government Guarantee Letter (GL)
 applications, keep medical records in one place, and compare pharmacy
 price quotations.
 
-This repository includes the account feature and the **Project Development 2 core feature: Government Guarantee Letter (GL) applications**.
+This repository includes the account feature, the **Project Development 2 core feature: Government Guarantee Letter (GL) applications**, and the **Project Development 3 hardening** of that feature (security, validation, data integrity and automated tests).
 
 ## Tech Stack
 - Django (full stack, Django templates)
@@ -128,9 +128,10 @@ A passing run ends with `OK`. The tests cover:
 
 ## Project Structure
 ```
-accounts/    registration, login, logout, dashboards, profile
-applications/ Guarantee Letter applications, document uploads, quotations, review
-govgl/       project settings and URLs
-templates/   HTML templates
-static/css/  stylesheet
+accounts/      registration, login, logout, dashboards, profile, role decorators, tests
+applications/  Guarantee Letter applications, document uploads, quotations, review, tests
+govgl/         project settings and URLs
+templates/     HTML templates, including the custom 400/403/404/500 pages
+static/css/    stylesheet
+docs/          Project Development completion reports (PDF)
 ```
