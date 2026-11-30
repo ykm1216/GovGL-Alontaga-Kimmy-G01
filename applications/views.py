@@ -1,4 +1,3 @@
-from functools import wraps
 from pathlib import PurePosixPath
 
 from django.contrib import messages
@@ -7,8 +6,10 @@ from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
+from accounts.decorators import admin_required, patient_required
 from accounts.models import CustomUser
 
 from .forms import (
@@ -27,25 +28,6 @@ from .models import (
 )
 
 
-def role_required(role):
-    def decorator(view):
-        @login_required
-        @wraps(view)
-        def wrapped(request, *args, **kwargs):
-            if request.user.role != role:
-                messages.error(request, "You do not have access to that page.")
-                return redirect("dashboard")
-            return view(request, *args, **kwargs)
-
-        return wrapped
-
-    return decorator
-
-
-patient_required = role_required(CustomUser.Role.PATIENT)
-admin_required = role_required(CustomUser.Role.ADMIN)
-
-
 def delete_file_after_commit(field_file):
     """Remove a stored file only once the database change is saved, so a
     failed transaction never leaves a record pointing at a missing file."""
@@ -53,6 +35,12 @@ def delete_file_after_commit(field_file):
         return
     storage, name = field_file.storage, field_file.name
     transaction.on_commit(lambda: storage.delete(name))
+
+
+def download_name(application_id, label, stored_name):
+    """Readable filename for downloads, since files are stored under random names."""
+    extension = PurePosixPath(stored_name).suffix.lower()
+    return f"application-{application_id}-{slugify(label)}{extension}"
 
 
 def owned_application(user, application_id, lock=False):
@@ -147,7 +135,9 @@ def document_download_view(request, document_id):
     return FileResponse(
         document.file.open("rb"),
         as_attachment=True,
-        filename=PurePosixPath(document.file.name).name,
+        filename=download_name(
+            document.application_id, document.get_kind_display(), document.file.name
+        ),
     )
 
 
@@ -164,7 +154,9 @@ def quotation_download_view(request, quotation_id):
     return FileResponse(
         quotation.file.open("rb"),
         as_attachment=True,
-        filename=PurePosixPath(quotation.file.name).name,
+        filename=download_name(
+            quotation.application_id, f"quotation-{quotation.pk}", quotation.file.name
+        ),
     )
 
 

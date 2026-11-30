@@ -7,7 +7,7 @@ GovGL helps Filipino families track Government Guarantee Letter (GL)
 applications, keep medical records in one place, and compare pharmacy
 price quotations.
 
-This repository includes the account feature and the **Project Development 2 core feature: Government Guarantee Letter (GL) applications**.
+This repository includes the account feature, the **Project Development 2 core feature: Government Guarantee Letter (GL) applications**, and the **Project Development 3 hardening** of that feature (security, validation, data integrity and automated tests).
 
 ## Tech Stack
 - Django (full stack, Django templates)
@@ -34,6 +34,29 @@ This repository includes the account feature and the **Project Development 2 cor
 
 The program and document requirements are reference information for this academic project. Confirm current requirements with the relevant agency.
 
+## Security and Reliability (Project Development 3)
+**Access control**
+- Every core page requires login, and the role check runs inside each view (`accounts/decorators.py`).
+- Patients only see their own records: other users' application IDs return 404.
+- Administrators can only open files from submitted applications, never from a patient's draft.
+- Delete, submit and review actions accept POST only, with CSRF protection and a confirmation prompt before deleting.
+
+**Validation and errors**
+- Server-side validation on every form, with clear success and error messages.
+- Uploads must be PDF, JPG or PNG, match their file signature, and be 5 MB or smaller. They are stored under random names.
+- Custom 400, 403, 404, 500 and expired-form pages.
+
+**Data integrity**
+- Database check constraints: requested amounts above zero, quotation amounts not negative, received quotations must have an amount.
+- `transaction.atomic()` and row locks on submit and review, so double clicks or two reviewers cannot conflict.
+- Stored files are deleted only after the database change is saved.
+- `select_related` / `prefetch_related` to avoid repeated queries.
+
+**Settings**
+- `SECRET_KEY`, `DEBUG` and database credentials come from `.env`. `DEBUG` is off unless `.env` turns it on,
+  and the app refuses to start with the placeholder key when `DEBUG` is off.
+- HttpOnly session and CSRF cookies, no-sniff and frame-deny headers, and HTTPS-only cookies when `HTTPS=True`.
+
 ## User Roles
 | Role | Created by | Dashboard |
 |---|---|---|
@@ -59,8 +82,14 @@ The program and document requirements are reference information for this academi
    ```
    pip install -r requirements.txt
    ```
-4. Copy `.env.example` to `.env` and fill in your own PostgreSQL / Supabase credentials
-5. Create the database tables
+4. Copy `.env.example` to `.env` and fill in your own values:
+   - `SECRET_KEY`: generate one with
+     `python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"`
+   - `DEBUG=True` only on your own computer (it is off when missing)
+   - `HTTPS=True` only when the site is served over HTTPS
+   - `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_SSLMODE` from Supabase
+     (Project Settings → Database → Connection info)
+5. Create the database tables (this also applies the PD3 constraint migrations)
    ```
    python manage.py migrate
    ```
@@ -74,11 +103,35 @@ The program and document requirements are reference information for this academi
    ```
 8. Uploaded application files are served from `media/` during local development. Keep that folder private in production and configure private storage before deploying.
 
+## Running the Tests
+The project has 33 automated tests in `accounts/tests.py` and `applications/tests.py`.
+Django creates a separate, temporary test database, so your real data is never touched.
+
+1. Activate the virtual environment and make sure `.env` points to your PostgreSQL / Supabase database
+   (the database user needs permission to create the test database).
+2. Run all tests:
+   ```
+   python manage.py test
+   ```
+3. Run one app or one test class:
+   ```
+   python manage.py test accounts
+   python manage.py test applications.tests.OwnershipTests
+   ```
+
+A passing run ends with `OK`. The tests cover:
+- valid and invalid input (application, quotation, registration and upload validation)
+- login required on every core page
+- role access (patients cannot open admin pages and admins cannot open patient pages)
+- blocked access to another user's applications, documents and quotations
+- database constraints, file cleanup and the custom 404 / 500 / expired-form pages
+
 ## Project Structure
 ```
-accounts/    registration, login, logout, dashboards, profile
-applications/ Guarantee Letter applications, document uploads, quotations, review
-govgl/       project settings and URLs
-templates/   HTML templates
-static/css/  stylesheet
+accounts/      registration, login, logout, dashboards, profile, role decorators, tests
+applications/  Guarantee Letter applications, document uploads, quotations, review, tests
+govgl/         project settings and URLs
+templates/     HTML templates, including the custom 400/403/404/500 pages
+static/css/    stylesheet
+docs/          Project Development completion reports (PDF)
 ```
