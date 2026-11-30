@@ -112,6 +112,10 @@ class ApplicationWorkflowTests(TestCase):
 
             download = self.client.get(download_url)
             self.assertEqual(b"".join(download.streaming_content), b"%PDF-1.4\ndocument")
+            self.assertIn(
+                f'filename="application-{application.pk}-valid-id-of-the-patient.pdf"',
+                download["Content-Disposition"],
+            )
             download.close()
 
             self.client.force_login(self.other_patient)
