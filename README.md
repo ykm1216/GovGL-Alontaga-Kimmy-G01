@@ -34,6 +34,29 @@ This repository includes the account feature and the **Project Development 2 cor
 
 The program and document requirements are reference information for this academic project. Confirm current requirements with the relevant agency.
 
+## Security and Reliability (Project Development 3)
+**Access control**
+- Every core page requires login, and the role check runs inside each view (`accounts/decorators.py`).
+- Patients only see their own records: other users' application IDs return 404.
+- Administrators can only open files from submitted applications, never from a patient's draft.
+- Delete, submit and review actions accept POST only, with CSRF protection and a confirmation prompt before deleting.
+
+**Validation and errors**
+- Server-side validation on every form, with clear success and error messages.
+- Uploads must be PDF, JPG or PNG, match their file signature, and be 5 MB or smaller. They are stored under random names.
+- Custom 400, 403, 404, 500 and expired-form pages.
+
+**Data integrity**
+- Database check constraints: requested amounts above zero, quotation amounts not negative, received quotations must have an amount.
+- `transaction.atomic()` and row locks on submit and review, so double clicks or two reviewers cannot conflict.
+- Stored files are deleted only after the database change is saved.
+- `select_related` / `prefetch_related` to avoid repeated queries.
+
+**Settings**
+- `SECRET_KEY`, `DEBUG` and database credentials come from `.env`. `DEBUG` is off unless `.env` turns it on,
+  and the app refuses to start with the placeholder key when `DEBUG` is off.
+- HttpOnly session and CSRF cookies, no-sniff and frame-deny headers, and HTTPS-only cookies when `HTTPS=True`.
+
 ## User Roles
 | Role | Created by | Dashboard |
 |---|---|---|
