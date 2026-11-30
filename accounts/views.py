@@ -7,6 +7,7 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from .decorators import admin_required, patient_required
 from .forms import ProfileForm, RegistrationForm
 from .models import CustomUser
 
@@ -67,19 +68,13 @@ def dashboard_view(request):
     return redirect("patient_dashboard")
 
 
-@login_required
+@patient_required
 def patient_dashboard_view(request):
-    if request.user.role != CustomUser.Role.PATIENT:
-        messages.error(request, "You do not have access to that page.")
-        return redirect("dashboard")
     return render(request, "accounts/patient_dashboard.html")
 
 
-@login_required
+@admin_required
 def admin_dashboard_view(request):
-    if request.user.role != CustomUser.Role.ADMIN:
-        messages.error(request, "You do not have access to that page.")
-        return redirect("dashboard")
     # One query for all three totals instead of three separate counts.
     totals = CustomUser.objects.aggregate(
         total_users=Count("pk"),
