@@ -82,8 +82,14 @@ The program and document requirements are reference information for this academi
    ```
    pip install -r requirements.txt
    ```
-4. Copy `.env.example` to `.env` and fill in your own PostgreSQL / Supabase credentials
-5. Create the database tables
+4. Copy `.env.example` to `.env` and fill in your own values:
+   - `SECRET_KEY`: generate one with
+     `python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"`
+   - `DEBUG=True` only on your own computer (it is off when missing)
+   - `HTTPS=True` only when the site is served over HTTPS
+   - `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_SSLMODE` from Supabase
+     (Project Settings → Database → Connection info)
+5. Create the database tables (this also applies the PD3 constraint migrations)
    ```
    python manage.py migrate
    ```
