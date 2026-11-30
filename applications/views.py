@@ -1,4 +1,3 @@
-from functools import wraps
 from pathlib import PurePosixPath
 
 from django.contrib import messages
@@ -9,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from accounts.decorators import admin_required, patient_required
 from accounts.models import CustomUser
 
 from .forms import (
@@ -25,25 +25,6 @@ from .models import (
     required_document_kinds,
     required_quotation_count,
 )
-
-
-def role_required(role):
-    def decorator(view):
-        @login_required
-        @wraps(view)
-        def wrapped(request, *args, **kwargs):
-            if request.user.role != role:
-                messages.error(request, "You do not have access to that page.")
-                return redirect("dashboard")
-            return view(request, *args, **kwargs)
-
-        return wrapped
-
-    return decorator
-
-
-patient_required = role_required(CustomUser.Role.PATIENT)
-admin_required = role_required(CustomUser.Role.ADMIN)
 
 
 def delete_file_after_commit(field_file):
