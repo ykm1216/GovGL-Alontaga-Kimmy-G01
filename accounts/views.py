@@ -41,7 +41,13 @@ def login_view(request):
             user = form.get_user()
             login(request, user)
             messages.success(request, f"Welcome back, {user.first_name or user.username}.")
-            if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+            # Only follow "next" links to this site, and never drop from HTTPS to HTTP.
+            safe_next = url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            )
+            if next_url and safe_next:
                 return redirect(next_url)
             return redirect("dashboard")
         messages.error(request, "Invalid username or password. Please try again.")

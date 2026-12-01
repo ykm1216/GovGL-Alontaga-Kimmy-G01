@@ -128,6 +128,14 @@ class LoginLogoutTests(TestCase):
             {"username": "loginuser", "password": "Test-password-123"},
         )
         self.assertRedirects(response, target)
+    def test_login_over_https_ignores_plain_http_next_url(self):
+        response = self.client.post(
+            reverse("login") + "?next=http://testserver/applications/",
+            {"username": "loginuser", "password": "Test-password-123"},
+            secure=True,
+        )
+        self.assertRedirects(response, reverse("dashboard"), target_status_code=302)
+
 
 
 class ProfileTests(TestCase):
