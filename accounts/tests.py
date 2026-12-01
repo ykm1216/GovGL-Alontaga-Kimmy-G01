@@ -81,3 +81,85 @@ class RoleAccessTests(TestCase):
         self.patient.refresh_from_db()
         self.assertEqual(self.patient.first_name, "Pat")
         self.assertEqual(self.patient.role, CustomUser.Role.PATIENT)
+
+
+class LoginLogoutTests(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(
+            username="loginuser", password="Test-password-123", email="login@example.com"
+        )
+
+    def test_valid_login_goes_to_dashboard(self):
+        response = self.client.post(
+            reverse("login"), {"username": "loginuser", "password": "Test-password-123"}
+        )
+        self.assertRedirects(response, reverse("dashboard"), target_status_code=302)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
+
+    def test_wrong_password_shows_error_and_does_not_log_in(self):
+        response = self.client.post(
+            reverse("login"), {"username": "loginuser", "password": "wrong-password"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Invalid username or password")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_logout_rejects_get_and_works_with_post(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("logout"))
+        self.assertEqual(response.status_code, 405)
+        self.assertIn("_auth_user_id", self.client.session)
+
+        response = self.client.post(reverse("logout"))
+        self.assertRedirects(response, reverse("login"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_login_ignores_next_url_on_another_site(self):
+        response = self.client.post(
+            reverse("login") + "?next=https://evil.example.com/",
+            {"username": "loginuser", "password": "Test-password-123"},
+        )
+        self.assertRedirects(response, reverse("dashboard"), target_status_code=302)
+
+    def test_login_follows_next_url_on_this_site(self):
+        target = reverse("application_list")
+        response = self.client.post(
+            reverse("login") + f"?next={target}",
+            {"username": "loginuser", "password": "Test-password-123"},
+        )
+        self.assertRedirects(response, target)
+
+
+class ProfileTests(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(
+            username="prof", password="Test-password-123", email="prof@example.com"
+        )
+        CustomUser.objects.create_user(
+            username="taken", password="Test-password-123", email="taken@example.com"
+        )
+        self.client.force_login(self.user)
+
+    def profile_data(self, **overrides):
+        data = {
+            "first_name": "Prof",
+            "last_name": "Santos",
+            "email": "prof@example.com",
+            "contact_number": "09171234567",
+        }
+        data.update(overrides)
+        return data
+
+    def test_profile_can_be_saved_with_own_email(self):
+        response = self.client.post(reverse("profile"), self.profile_data())
+        self.assertRedirects(response, reverse("profile"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.last_name, "Santos")
+
+    def test_profile_cannot_use_another_users_email(self):
+        response = self.client.post(
+            reverse("profile"), self.profile_data(email="TAKEN@example.com")
+        )
+        self.assertIn("email", response.context["form"].errors)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "prof@example.com")
