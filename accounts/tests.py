@@ -81,3 +81,25 @@ class RoleAccessTests(TestCase):
         self.patient.refresh_from_db()
         self.assertEqual(self.patient.first_name, "Pat")
         self.assertEqual(self.patient.role, CustomUser.Role.PATIENT)
+
+
+class LoginLogoutTests(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(
+            username="loginuser", password="Test-password-123", email="login@example.com"
+        )
+
+    def test_valid_login_goes_to_dashboard(self):
+        response = self.client.post(
+            reverse("login"), {"username": "loginuser", "password": "Test-password-123"}
+        )
+        self.assertRedirects(response, reverse("dashboard"), target_status_code=302)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
+
+    def test_wrong_password_shows_error_and_does_not_log_in(self):
+        response = self.client.post(
+            reverse("login"), {"username": "loginuser", "password": "wrong-password"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Invalid username or password")
+        self.assertNotIn("_auth_user_id", self.client.session)
