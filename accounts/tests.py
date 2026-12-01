@@ -113,3 +113,18 @@ class LoginLogoutTests(TestCase):
         response = self.client.post(reverse("logout"))
         self.assertRedirects(response, reverse("login"))
         self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_login_ignores_next_url_on_another_site(self):
+        response = self.client.post(
+            reverse("login") + "?next=https://evil.example.com/",
+            {"username": "loginuser", "password": "Test-password-123"},
+        )
+        self.assertRedirects(response, reverse("dashboard"), target_status_code=302)
+
+    def test_login_follows_next_url_on_this_site(self):
+        target = reverse("application_list")
+        response = self.client.post(
+            reverse("login") + f"?next={target}",
+            {"username": "loginuser", "password": "Test-password-123"},
+        )
+        self.assertRedirects(response, target)
