@@ -128,3 +128,38 @@ class LoginLogoutTests(TestCase):
             {"username": "loginuser", "password": "Test-password-123"},
         )
         self.assertRedirects(response, target)
+
+
+class ProfileTests(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(
+            username="prof", password="Test-password-123", email="prof@example.com"
+        )
+        CustomUser.objects.create_user(
+            username="taken", password="Test-password-123", email="taken@example.com"
+        )
+        self.client.force_login(self.user)
+
+    def profile_data(self, **overrides):
+        data = {
+            "first_name": "Prof",
+            "last_name": "Santos",
+            "email": "prof@example.com",
+            "contact_number": "09171234567",
+        }
+        data.update(overrides)
+        return data
+
+    def test_profile_can_be_saved_with_own_email(self):
+        response = self.client.post(reverse("profile"), self.profile_data())
+        self.assertRedirects(response, reverse("profile"))
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.last_name, "Santos")
+
+    def test_profile_cannot_use_another_users_email(self):
+        response = self.client.post(
+            reverse("profile"), self.profile_data(email="TAKEN@example.com")
+        )
+        self.assertIn("email", response.context["form"].errors)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "prof@example.com")
