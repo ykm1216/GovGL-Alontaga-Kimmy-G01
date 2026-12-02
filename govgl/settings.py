@@ -28,6 +28,17 @@ ALLOWED_HOSTS = [
     for host in os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
     if host.strip()
 ]
+# Forms posted from these sites pass the CSRF check (e.g. https://govgl.onrender.com).
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+# Render sets RENDER_EXTERNAL_HOSTNAME to the site's own domain.
+RENDER_HOST = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOST}")
 
 # Reject oversized form posts early. File uploads are checked separately
 # (5 MB limit in applications/forms.py).
@@ -44,6 +55,8 @@ X_FRAME_OPTIONS = "DENY"
 
 # Turn on HTTPS=True in .env only when the site is served over HTTPS.
 if os.getenv("HTTPS", "False") == "True":
+    # Render ends HTTPS at its proxy and forwards plain HTTP, so trust its header.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = True
