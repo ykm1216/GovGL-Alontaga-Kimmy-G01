@@ -189,3 +189,16 @@ class SeedDemoTests(TestCase):
         self.assertEqual(patient.role, CustomUser.Role.PATIENT)
         self.assertTrue(patient.check_password("yousir@2026"))
         self.assertEqual(GuaranteeApplication.objects.filter(user=patient).count(), 3)
+
+    def test_seed_demo_fixes_role_of_existing_admin_account(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        old = CustomUser.objects.create_user(
+            username="admin", password="kept-password", email="admin@gmail.com"
+        )
+        call_command("seed_demo", stdout=StringIO())
+        old.refresh_from_db()
+        self.assertEqual(old.role, CustomUser.Role.ADMIN)
+        self.assertTrue(old.check_password("kept-password"))

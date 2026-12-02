@@ -31,6 +31,11 @@ class Command(BaseCommand):
         if created:
             user.set_password(password)
             user.save(update_fields=["password"])
+        elif user.role != role:
+            # An older account with this name may have been made with the wrong
+            # role; fix the role but keep its existing password.
+            user.role = role
+            user.save(update_fields=["role"])
         self.stdout.write(f"{'Created' if created else 'Kept'} {role.lower()} account: {username}")
         return user
 
