@@ -104,21 +104,24 @@ The program and document requirements are reference information for this academi
      `python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"`
    - `DEBUG=True` only on your own computer (it is off when missing)
    - `HTTPS=True` only when the site is served over HTTPS
-   - `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`, `DB_SSLMODE` from Supabase
-     (Project Settings → Database → Connection info)
-5. Create the database tables (this also applies the PD3 constraint migrations)
+   - `DATABASE_URL`: the Supabase connection string (Connect → Session pooler), or the separate
+     `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` values
+   - `USE_SQLITE=True` only if Supabase is not available: it uses a local `db.sqlite3` file instead
+5. Create the database tables
    ```
    python manage.py migrate
    ```
-6. Create an admin account, then open `/admin/`, edit that user, and set **Role** to Administrator
+6. Create the test accounts and sample data (or use `python manage.py createsuperuser` and set
+   **Role** to Administrator in `/admin/`)
    ```
-   python manage.py createsuperuser
+   python manage.py seed_demo
    ```
 7. Start the server and open http://127.0.0.1:8000/
    ```
    python manage.py runserver
    ```
-8. Uploaded application files are served from `media/` during local development. Keep that folder private in production and configure private storage before deploying.
+8. Uploaded application files are saved in `media/` during local development and are only served
+   through the login-protected download links.
 
 ## Deployment Steps (Render + Supabase)
 These are the steps followed to deploy the live site.
@@ -156,12 +159,17 @@ service restarts or redeploys. Accounts, applications, quotations and review res
 Supabase and are kept.
 
 ## Running the Tests
-The project has 33 automated tests in `accounts/tests.py` and `applications/tests.py`.
+The project has 43 automated tests in `accounts/tests.py` and `applications/tests.py`.
 Django creates a separate, temporary test database, so your real data is never touched.
 
-1. Activate the virtual environment and make sure `.env` points to your PostgreSQL / Supabase database
-   (the database user needs permission to create the test database).
-2. Run all tests:
+1. Activate the virtual environment. The quickest way is to run the tests on a temporary SQLite
+   test database:
+   ```
+   USE_SQLITE=True python manage.py test          # macOS/Linux
+   set USE_SQLITE=True && python manage.py test   # Windows (cmd)
+   ```
+2. Or run them against PostgreSQL / Supabase (the database user needs permission to create the
+   test database):
    ```
    python manage.py test
    ```
@@ -177,13 +185,17 @@ A passing run ends with `OK`. The tests cover:
 - role access (patients cannot open admin pages and admins cannot open patient pages)
 - blocked access to another user's applications, documents and quotations
 - database constraints, file cleanup and the custom 404 / 500 / expired-form pages
+- login/logout, safe login redirects, profile e-mail rules and the `seed_demo` command
 
 ## Project Structure
 ```
-accounts/      registration, login, logout, dashboards, profile, role decorators, tests
+accounts/      registration, login, logout, dashboards, profile, role decorators,
+               seed_demo command (accounts/management/commands/), tests
 applications/  Guarantee Letter applications, document uploads, quotations, review, tests
 govgl/         project settings and URLs
 templates/     HTML templates, including the custom 400/403/404/500 pages
 static/css/    stylesheet
-docs/          Project Development completion reports (PDF)
+docs/          Project Development reports and the Final SRS (PDF)
+build.sh       Render build script (install, collectstatic, migrate, seed_demo)
+render.yaml    Render Blueprint (web service, environment variables)
 ```
