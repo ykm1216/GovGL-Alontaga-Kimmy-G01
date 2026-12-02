@@ -7,12 +7,29 @@ GovGL helps Filipino families track Government Guarantee Letter (GL)
 applications, keep medical records in one place, and compare pharmacy
 price quotations.
 
-This repository includes the account feature, the **Project Development 2 core feature: Government Guarantee Letter (GL) applications**, and the **Project Development 3 hardening** of that feature (security, validation, data integrity and automated tests).
+This repository includes the account feature, the **Project Development 2 core feature: Government Guarantee Letter (GL) applications**, the **Project Development 3 hardening** of that feature (security, validation, data integrity and automated tests), and the **Project Development 4 deployment** on Render with a Supabase PostgreSQL database.
+
+## Live Demo (Project Development 4)
+**Deployment link:** https://govgl.onrender.com
+**GitHub repository:** https://github.com/ykm1216/GovGL-Alontaga-Kimmy-G01
+
+The site runs on Render's free plan, so it sleeps after about 15 minutes without visitors.
+The first visit after that can take up to a minute to load.
+
+### Test Accounts (test passwords only)
+| Role | Username | Password | What to try |
+|---|---|---|---|
+| Patient | `user` | `yousir@2026` | My applications: open the sample draft, add documents and quotations, submit |
+| Administrator | `admin` | `admin` | Review queue: open the submitted application, review documents, approve or reject |
+
+The Patient account has three sample applications (one Draft, one Submitted, one Approved).
+New Patient accounts can also be created with **Register**.
 
 ## Tech Stack
 - Django (full stack, Django templates)
-- PostgreSQL / Supabase
-- python-dotenv for environment variables
+- PostgreSQL, hosted on Supabase
+- Render (hosting), gunicorn (production server), WhiteNoise (static files)
+- python-dotenv and dj-database-url for environment settings
 
 ## Account Feature
 - [x] Registration with validation (required fields, valid e-mail, unique username and e-mail, matching passwords)
