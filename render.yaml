@@ -1,0 +1,26 @@
+# Render Blueprint: New > Blueprint > pick this repository.
+# Only DATABASE_URL has to be typed in (the Supabase connection string).
+services:
+  - type: web
+    name: govgl
+    runtime: python
+    plan: free
+    branch: main
+    buildCommand: ./build.sh
+    startCommand: gunicorn govgl.wsgi:application
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: HTTPS
+        value: "True"
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+      - key: WEB_CONCURRENCY
+        value: "2"
