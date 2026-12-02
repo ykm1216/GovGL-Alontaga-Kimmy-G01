@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+import dj_database_url
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -89,18 +90,48 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "govgl.wsgi.application"
 
-# --- Database: PostgreSQL / Supabase (no SQLite) --------------------------
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DB_NAME", "postgres"),
-        "USER": os.getenv("DB_USER", "postgres"),
-        "PASSWORD": os.getenv("DB_PASSWORD", ""),
-        "HOST": os.getenv("DB_HOST", "localhost"),
-        "PORT": os.getenv("DB_PORT", "5432"),
-        "OPTIONS": {"sslmode": os.getenv("DB_SSLMODE", "prefer")},
+# --- Database ---------------------------------------------------------------
+# Main database: Supabase PostgreSQL. Set DATABASE_URL (the Supabase connection
+# string) or the separate DB_* values in .env / on the hosting platform.
+# Backup for your own computer only: USE_SQLITE=True uses a local db.sqlite3
+# file when Supabase is not reachable. It is never allowed on the deployed site.
+ON_RENDER = bool(os.getenv("RENDER"))
+USE_SQLITE = os.getenv("USE_SQLITE", "False") == "True"
+
+if USE_SQLITE and not ON_RENDER:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
-}
+elif os.getenv("DATABASE_URL"):
+    DATABASES = {
+        "default": dj_database_url.parse(
+            os.environ["DATABASE_URL"],
+            conn_max_age=600,
+            conn_health_checks=True,
+            ssl_require=os.getenv("DB_SSLMODE", "require") == "require",
+        )
+    }
+elif os.getenv("DB_HOST"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.getenv("DB_NAME", "postgres"),
+            "USER": os.getenv("DB_USER", "postgres"),
+            "PASSWORD": os.getenv("DB_PASSWORD", ""),
+            "HOST": os.getenv("DB_HOST"),
+            "PORT": os.getenv("DB_PORT", "5432"),
+            "OPTIONS": {"sslmode": os.getenv("DB_SSLMODE", "prefer")},
+            "CONN_MAX_AGE": 600,
+        }
+    }
+else:
+    raise ImproperlyConfigured(
+        "No database configured. Set DATABASE_URL (Supabase) or DB_HOST, "
+        "or USE_SQLITE=True on your own computer."
+    )
 
 # --- Authentication -------------------------------------------------------
 AUTH_USER_MODEL = "accounts.CustomUser"
