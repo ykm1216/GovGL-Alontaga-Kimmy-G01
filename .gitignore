@@ -17,3 +17,6 @@ media/
 .vscode/
 .idea/
 .DS_Store
+
+# Collected static files (built on the server)
+staticfiles/
