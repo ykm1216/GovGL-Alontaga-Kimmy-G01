@@ -171,3 +171,21 @@ class ProfileTests(TestCase):
         self.assertIn("email", response.context["form"].errors)
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, "prof@example.com")
+
+
+class SeedDemoTests(TestCase):
+    def test_seed_demo_creates_one_account_per_role_and_can_run_twice(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        from applications.models import GuaranteeApplication
+
+        call_command("seed_demo", stdout=StringIO())
+        call_command("seed_demo", stdout=StringIO())
+
+        self.assertEqual(CustomUser.objects.get(username="admin").role, CustomUser.Role.ADMIN)
+        patient = CustomUser.objects.get(username="user")
+        self.assertEqual(patient.role, CustomUser.Role.PATIENT)
+        self.assertTrue(patient.check_password("yousir@2026"))
+        self.assertEqual(GuaranteeApplication.objects.filter(user=patient).count(), 3)
