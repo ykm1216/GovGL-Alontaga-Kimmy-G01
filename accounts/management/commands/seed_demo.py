@@ -70,6 +70,8 @@ class Command(BaseCommand):
                 "status": GuaranteeApplication.Status.DRAFT,
                 "quotations": [
                     ("Sample Pharmacy A", "Chemotherapy drugs, cycle 1", "RECEIVED", Decimal("42500.00")),
+                    ("Sample Pharmacy B", "Chemotherapy drugs, cycle 1", "RECEIVED", Decimal("45200.00")),
+                    ("Sample Pharmacy C", "Chemotherapy drugs, cycle 1", "RECEIVED", Decimal("39800.00")),
                 ],
             },
             {
@@ -81,7 +83,10 @@ class Command(BaseCommand):
                 "diagnosis": "Community-acquired pneumonia",
                 "amount_requested": Decimal("30000.00"),
                 "status": GuaranteeApplication.Status.SUBMITTED,
-                "quotations": [],
+                "quotations": [
+                    ("Sample Pharmacy A", "Antibiotics and IV fluids", "RECEIVED", Decimal("28500.00")),
+                    ("Sample Pharmacy B", "Antibiotics and IV fluids", "RECEIVED", Decimal("26900.00")),
+                ],
             },
             {
                 "program": GuaranteeApplication.Program.DOH,
@@ -111,14 +116,14 @@ class Command(BaseCommand):
                     application.reviewed_by = admin
                     application.admin_note = "Sample record: approved for demonstration."
                 application.save()
-            if created:
+            # Add any missing sample quotations, but only while the sample is still
+            # in its sample status, so records changed during testing are left alone.
+            if application.status == status:
                 for supplier, items, q_status, amount in quotations:
-                    ApplicationQuotation.objects.create(
+                    ApplicationQuotation.objects.get_or_create(
                         application=application,
                         supplier=supplier,
-                        items=items,
-                        status=q_status,
-                        amount=amount,
+                        defaults={"items": items, "status": q_status, "amount": amount},
                     )
             self.stdout.write(
                 f"{'Created' if created else 'Kept'} sample application: {application.patient_name}"

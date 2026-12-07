@@ -13,7 +13,10 @@
 <body>
   <header class="topbar">
     <div class="tb-left">
-      <a class="tb-brand" href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">GovGL</a>
+      <a class="tb-brand" href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">
+        <span class="tb-mark" aria-hidden="true">GL</span>
+        <span class="tb-name">GovGL<small>Guarantee Letters Tracker</small></span>
+      </a>
       {% if user.is_authenticated %}
         <span class="tb-role">{% if user.role == "ADMIN" %}Administrator{% else %}Patient{% endif %}</span>
       {% endif %}
@@ -71,7 +74,6 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="site-footer">
-    <div class="links"><span>Contact us</span><span>Data Privacy Statement</span><span>Disclaimer</span></div>
     <div class="copy">© 2026 GovGL. Academic project.</div>
   </footer>
   <script>

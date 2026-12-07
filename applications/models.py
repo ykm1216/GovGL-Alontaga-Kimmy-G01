@@ -1,4 +1,6 @@
 import uuid
+from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 from django.conf import settings
@@ -212,3 +214,133 @@ def required_document_kinds(assistance_type):
 
 def required_quotation_count(assistance_type):
     return REQUIRED_QUOTATIONS.get(assistance_type, 0)
+
+
+# --- Application timeline -------------------------------------------------
+# Estimated days from submission to a decision, per program. These are
+# reference estimates for this academic project (the DSWD figure follows the
+# 3-month processing timeline in the project proposal), not official figures.
+PROCESSING_DAYS = {
+    GuaranteeApplication.Program.PCSO: 30,
+    GuaranteeApplication.Program.DSWD: 90,
+    GuaranteeApplication.Program.DOH: 30,
+    GuaranteeApplication.Program.SENATE: 30,
+    GuaranteeApplication.Program.OP: 30,
+}
+DEFAULT_PROCESSING_DAYS = 30
+
+PENDING_STATUSES = (
+    GuaranteeApplication.Status.SUBMITTED,
+    GuaranteeApplication.Status.UNDER_REVIEW,
+)
+DECIDED_STATUSES = (
+    GuaranteeApplication.Status.APPROVED,
+    GuaranteeApplication.Status.REJECTED,
+)
+
+
+def application_timeline(application, today=None):
+    """How long an application has waited and when a decision is expected.
+
+    Days count from the submission date. A draft has no timeline yet.
+    """
+    today = today or timezone.localdate()
+    processing_days = PROCESSING_DAYS.get(application.program, DEFAULT_PROCESSING_DAYS)
+    timeline = {
+        "processing_days": processing_days,
+        "submitted_on": None,
+        "expected_on": None,
+        "decided_on": None,
+        "days_pending": None,
+        "days_to_decision": None,
+        "days_left": None,
+        "overdue": False,
+    }
+    if not application.submitted_at:
+        return timeline
+
+    submitted_on = timezone.localdate(application.submitted_at)
+    expected_on = submitted_on + timedelta(days=processing_days)
+    timeline.update(submitted_on=submitted_on, expected_on=expected_on)
+
+    if application.status in DECIDED_STATUSES and application.reviewed_at:
+        decided_on = timezone.localdate(application.reviewed_at)
+        timeline.update(
+            decided_on=decided_on,
+            days_to_decision=max((decided_on - submitted_on).days, 0),
+        )
+    elif application.status in PENDING_STATUSES:
+        timeline.update(
+            days_pending=max((today - submitted_on).days, 0),
+            days_left=(expected_on - today).days,
+            overdue=today > expected_on,
+        )
+    return timeline
+
+
+# --- Quotation comparison -------------------------------------------------
+def quotation_comparison(quotations, amount_requested=None):
+    """Compare the received quotations of one application.
+
+    Returns None when fewer than two received quotations have an amount,
+    because there is nothing to compare.
+    """
+    received = [
+        quotation
+        for quotation in quotations
+        if quotation.status == ApplicationQuotation.Status.RECEIVED
+        and quotation.amount is not None
+    ]
+    if len(received) < 2:
+        return None
+
+    received.sort(key=lambda quotation: (quotation.amount, quotation.pk))
+    lowest, highest = received[0], received[-1]
+    total = sum(quotation.amount for quotation in received)
+    gap = highest.amount - lowest.amount
+    comparison = {
+        "rows": [
+            {
+                "quotation": quotation,
+                "is_lowest": quotation.amount == lowest.amount,
+                "above_lowest": quotation.amount - lowest.amount,
+            }
+            for quotation in received
+        ],
+        "lowest": lowest,
+        "highest": highest,
+        "average": (total / len(received)).quantize(Decimal("0.01")),
+        "gap": gap,
+        "gap_percent": (
+            (gap / highest.amount * 100).quantize(Decimal("0.1")) if highest.amount else Decimal("0")
+        ),
+        "lowest_vs_requested": None,
+    }
+    if amount_requested is not None:
+        comparison["lowest_vs_requested"] = amount_requested - lowest.amount
+    return comparison
+
+
+# --- Missing requirements -------------------------------------------------
+def missing_requirements(application):
+    """Required documents and received quotations a draft still needs.
+
+    Uses the application's (prefetched) documents and quotations.
+    """
+    uploaded = {document.kind for document in application.documents.all()}
+    missing_documents = [
+        ApplicationDocument.Kind(kind).label
+        for kind in required_document_kinds(application.assistance_type)
+        if kind not in uploaded
+    ]
+    received = sum(
+        1
+        for quotation in application.quotations.all()
+        if quotation.status == ApplicationQuotation.Status.RECEIVED
+    )
+    quotations_needed = max(required_quotation_count(application.assistance_type) - received, 0)
+    return {
+        "documents": missing_documents,
+        "quotations": quotations_needed,
+        "count": len(missing_documents) + quotations_needed,
+    }

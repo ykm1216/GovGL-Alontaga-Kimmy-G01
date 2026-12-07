@@ -1,8 +1,11 @@
+from datetime import timedelta
+from decimal import Decimal
 from tempfile import TemporaryDirectory
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import CustomUser
 
@@ -11,6 +14,10 @@ from .models import (
     ApplicationDocument,
     ApplicationQuotation,
     GuaranteeApplication,
+    PROCESSING_DAYS,
+    application_timeline,
+    missing_requirements,
+    quotation_comparison,
     required_document_kinds,
 )
 
@@ -537,3 +544,136 @@ class OwnershipTests(TestCase):
         response = self.client.get(reverse("application_delete", args=[self.application.pk]))
         self.assertEqual(response.status_code, 405)
         self.assertTrue(GuaranteeApplication.objects.filter(pk=self.application.pk).exists())
+
+
+class TimelineTests(TestCase):
+    def setUp(self):
+        self.patient = CustomUser.objects.create_user(
+            username="timeline_patient", email="timeline@example.com", password="StrongPass123!"
+        )
+
+    def submitted(self, days_ago, program=GuaranteeApplication.Program.DSWD, **overrides):
+        application = create_application(
+            self.patient,
+            program=program,
+            status=GuaranteeApplication.Status.SUBMITTED,
+            **overrides,
+        )
+        application.submitted_at = timezone.now() - timedelta(days=days_ago)
+        application.save()
+        return application
+
+    def test_draft_has_no_timeline(self):
+        timeline = application_timeline(create_application(self.patient))
+        self.assertIsNone(timeline["submitted_on"])
+        self.assertIsNone(timeline["days_pending"])
+        self.assertFalse(timeline["overdue"])
+
+    def test_pending_application_counts_days_and_expected_date(self):
+        application = self.submitted(10)
+        timeline = application_timeline(application)
+        self.assertEqual(timeline["days_pending"], 10)
+        self.assertEqual(timeline["processing_days"], PROCESSING_DAYS["DSWD"])
+        self.assertEqual(timeline["days_left"], PROCESSING_DAYS["DSWD"] - 10)
+        self.assertFalse(timeline["overdue"])
+
+    def test_application_past_expected_date_is_overdue(self):
+        timeline = application_timeline(self.submitted(45, program=GuaranteeApplication.Program.PCSO))
+        self.assertTrue(timeline["overdue"])
+        self.assertLess(timeline["days_left"], 0)
+
+    def test_decided_application_reports_days_to_decision(self):
+        application = self.submitted(20)
+        application.status = GuaranteeApplication.Status.APPROVED
+        application.reviewed_at = timezone.now() - timedelta(days=5)
+        application.save()
+        timeline = application_timeline(application)
+        self.assertEqual(timeline["days_to_decision"], 15)
+        self.assertIsNone(timeline["days_pending"])
+        self.assertFalse(timeline["overdue"])
+
+    def test_detail_and_list_pages_show_timeline(self):
+        application = self.submitted(10)
+        self.client.force_login(self.patient)
+        detail = self.client.get(reverse("application_detail", args=[application.pk]))
+        self.assertContains(detail, "Application timeline")
+        self.assertContains(detail, "Pending for <b>10 days</b>", html=False)
+        listing = self.client.get(reverse("application_list"))
+        self.assertContains(listing, "10 days")
+
+
+class QuotationComparisonTests(TestCase):
+    def setUp(self):
+        self.patient = CustomUser.objects.create_user(
+            username="compare_patient", email="compare@example.com", password="StrongPass123!"
+        )
+        self.application = create_application(self.patient)
+
+    def quote(self, supplier, amount, status=ApplicationQuotation.Status.RECEIVED):
+        return ApplicationQuotation.objects.create(
+            application=self.application,
+            supplier=supplier,
+            items="Medicines",
+            status=status,
+            amount=amount,
+        )
+
+    def test_needs_two_received_quotations(self):
+        self.quote("Pharmacy A", Decimal("100.00"))
+        self.quote("Pharmacy B", None, status=ApplicationQuotation.Status.REQUESTED)
+        self.assertIsNone(quotation_comparison(self.application.quotations.all()))
+
+    def test_finds_lowest_highest_average_and_gap(self):
+        self.quote("Pharmacy A", Decimal("42500.00"))
+        self.quote("Pharmacy B", Decimal("45200.00"))
+        self.quote("Pharmacy C", Decimal("39800.00"))
+        comparison = quotation_comparison(
+            self.application.quotations.all(), Decimal("85000.00")
+        )
+        self.assertEqual(comparison["lowest"].supplier, "Pharmacy C")
+        self.assertEqual(comparison["highest"].supplier, "Pharmacy B")
+        self.assertEqual(comparison["average"], Decimal("42500.00"))
+        self.assertEqual(comparison["gap"], Decimal("5400.00"))
+        self.assertEqual(comparison["lowest_vs_requested"], Decimal("45200.00"))
+        self.assertEqual(
+            [row["is_lowest"] for row in comparison["rows"]], [True, False, False]
+        )
+
+    def test_detail_page_shows_comparison(self):
+        self.quote("Pharmacy A", Decimal("200.00"))
+        self.quote("Pharmacy B", Decimal("150.00"))
+        self.client.force_login(self.patient)
+        response = self.client.get(reverse("application_detail", args=[self.application.pk]))
+        self.assertContains(response, "Price comparison of received quotations")
+        self.assertContains(response, "Lowest")
+
+
+class PatientDashboardTests(TestCase):
+    def setUp(self):
+        self.patient = CustomUser.objects.create_user(
+            username="dash_patient", email="dash@example.com", password="StrongPass123!"
+        )
+        self.other = CustomUser.objects.create_user(
+            username="dash_other", email="dash_other@example.com", password="StrongPass123!"
+        )
+
+    def test_dashboard_counts_and_pending_requirements(self):
+        create_application(self.patient, patient_name="Draft Person")
+        create_application(
+            self.patient, status=GuaranteeApplication.Status.APPROVED, patient_name="Done Person"
+        )
+        create_application(self.other, patient_name="Someone Else")
+        self.client.force_login(self.patient)
+        response = self.client.get(reverse("patient_dashboard"))
+        self.assertEqual(response.context["total"], 2)
+        self.assertEqual(response.context["draft_count"], 1)
+        self.assertEqual(response.context["approved_count"], 1)
+        self.assertContains(response, "Pending requirements")
+        self.assertContains(response, "Upload: MAP application form")
+        self.assertNotContains(response, "Someone Else")
+
+    def test_missing_requirements_for_draft(self):
+        application = create_application(self.patient)
+        missing = missing_requirements(application)
+        self.assertEqual(len(missing["documents"]), len(required_document_kinds(application.assistance_type)))
+        self.assertEqual(missing["quotations"], 1)
