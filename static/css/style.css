@@ -18,16 +18,16 @@ a{color:var(--green)}
 .tb-nav a{display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;font-weight:600;padding:0 18px;border-bottom:4px solid transparent;margin-bottom:-4px;white-space:nowrap}
 .tb-nav a:hover{background:rgba(0,0,0,.12)}
 .tb-nav a.on{border-bottom-color:#fff;background:rgba(0,0,0,.12)}
-.tb-nav svg,.tb-menu svg,.tb-chev{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.tb-nav svg,.tb-menu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .tb-right{display:flex;justify-content:flex-end;align-items:center;gap:8px}
 .tb-link{color:#fff;font-weight:600;text-decoration:none;padding:8px 12px}
 .tb-btn{background:var(--gold);color:#1D2B21;font-weight:700;text-decoration:none;padding:8px 16px;border-radius:3px}
 .tb-profile{position:relative}
-.tb-profile summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:pointer;padding:3px 8px 3px 3px;border:1px solid rgba(255,255,255,.5);border-radius:999px;color:#fff}
+.tb-profile summary{list-style:none;display:block;cursor:pointer;border-radius:50%}
 .tb-profile summary::-webkit-details-marker{display:none}
-.tb-profile summary:hover,.tb-profile[open] summary{background:rgba(0,0,0,.15)}
+.tb-profile summary:hover .tb-avatar,.tb-profile[open] .tb-avatar{box-shadow:0 0 0 3px rgba(255,255,255,.45)}
 .tb-profile summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.tb-avatar{width:32px;height:32px;border-radius:50%;background:#fff;color:var(--green);font-weight:700;display:grid;place-items:center}
+.tb-avatar{width:36px;height:36px;border-radius:50%;background:#fff;color:var(--green);font-weight:700;display:grid;place-items:center}
 .tb-menu{position:absolute;right:0;top:calc(100% + 10px);width:240px;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:0 10px 30px rgba(29,43,33,.18);padding:6px;z-index:20}
 .tb-who{padding:10px 12px;border-bottom:1px solid var(--line);margin-bottom:4px;overflow-wrap:anywhere}
 .tb-who b{display:block;color:var(--ink)}
