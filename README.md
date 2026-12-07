@@ -22,7 +22,7 @@ The first visit after that can take up to a minute to load.
 | Patient | `user` | `yousir@2026` | My applications: open the sample draft, add documents and quotations, submit |
 | Administrator | `admin` | `admin` | Review queue: open the submitted application, review documents, approve or reject |
 
-The Patient account has three sample applications (one Draft, one Submitted, one Approved).
+The Patient account has three sample applications (one Draft, one Submitted, one Approved). The Draft and Submitted samples have received quotations, so the price comparison is visible.
 New Patient accounts can also be created with **Register**.
 
 ## Tech Stack
@@ -48,6 +48,16 @@ New Patient accounts can also be created with **Register**.
 - Administrators can review submitted applications, accept or reject individual documents, and approve or reject the application with remarks.
 - Patients can view the status and reviewer remarks for their own applications. Administrators can access the review queue.
 - Application, document, and quotation data are stored in PostgreSQL/Supabase and related to the creating user.
+
+### Tracking and comparison
+- **Dashboard summary:** the patient dashboard shows application counts by status, the documents and
+  quotations each draft still needs, rejected documents, applications waiting for a decision, and recent updates.
+- **Application timeline:** each application shows its steps (created, submitted, under review, decision),
+  how many days it has been pending, and an expected decision date based on the program's estimated
+  processing time (DSWD about 90 days; PCSO, DOH, Senate and OP about 30 days; reference estimates only).
+  Applications past the expected date are marked, and the review queue shows days pending.
+- **Quotation price comparison:** with two or more received quotations, the application shows the lowest,
+  highest and average price, the price gap, and whether the lowest quote is within the amount requested.
 
 The program and document requirements are reference information for this academic project. Confirm current requirements with the relevant agency.
 
@@ -159,7 +169,7 @@ service restarts or redeploys. Accounts, applications, quotations and review res
 Supabase and are kept.
 
 ## Running the Tests
-The project has 43 automated tests in `accounts/tests.py` and `applications/tests.py`.
+The project has 53 automated tests in `accounts/tests.py` and `applications/tests.py`.
 Django creates a separate, temporary test database, so your real data is never touched.
 
 1. Activate the virtual environment. The quickest way is to run the tests on a temporary SQLite
@@ -186,6 +196,7 @@ A passing run ends with `OK`. The tests cover:
 - blocked access to another user's applications, documents and quotations
 - database constraints, file cleanup and the custom 404 / 500 / expired-form pages
 - login/logout, safe login redirects, profile e-mail rules and the `seed_demo` command
+- the application timeline, quotation price comparison and patient dashboard summary
 
 ## Project Structure
 ```
