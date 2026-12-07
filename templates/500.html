@@ -5,17 +5,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Something went wrong | GovGL</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
   {# Rendered without request context: no user, messages or CSRF here. #}
-  <header class="brandbar">
-    <div>
-      <div class="brand-name">GovGL</div>
-      <div class="brand-tag">Quotations and Government Guarantee Letters Tracker</div>
-    </div>
+  <header class="topbar">
+    <div class="tb-left"><a class="tb-brand" href="/">GovGL</a></div>
+    <nav class="tb-nav" aria-label="Main"><a href="/">Home</a></nav>
+    <div class="tb-right"></div>
   </header>
-  <nav class="navband"><a href="/">Home</a></nav>
   <main class="page">
     <p class="crumb">Error 500</p>
     <h1>Something went wrong</h1>
