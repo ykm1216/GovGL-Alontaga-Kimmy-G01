@@ -5,38 +5,63 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}GovGL{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
-  <header class="brandbar">
-    <div>
-      <div class="brand-name">GovGL</div>
-      <div class="brand-tag">Quotations and Government Guarantee Letters Tracker</div>
-    </div>
-    <div class="brand-sys">Online Services<small>Secure account access</small></div>
-  </header>
-  <nav class="navband">
-    {% if user.is_authenticated %}
-      <a href="{% url 'dashboard' %}">Dashboard</a>
-      {% if user.role == "PATIENT" %}
-        <a href="{% url 'application_list' %}">My applications</a>
-      {% elif user.role == "ADMIN" %}
-        <a href="{% url 'review_list' %}">Review applications</a>
+  <header class="topbar">
+    <div class="tb-left">
+      <a class="tb-brand" href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">GovGL</a>
+      {% if user.is_authenticated %}
+        <span class="tb-role">{% if user.role == "ADMIN" %}Administrator{% else %}Patient{% endif %}</span>
       {% endif %}
-      <a href="{% url 'profile' %}">My profile</a>
-      <span class="hello">Signed in as {{ user.username }}</span>
-      <form method="post" action="{% url 'logout' %}">
-        {% csrf_token %}
-        <button type="submit" class="linkbtn">Log out</button>
-      </form>
-    {% else %}
-      <a href="{% url 'home' %}">Home</a>
-      <a href="{% url 'login' %}">Log in</a>
-      <a href="{% url 'register' %}">Register</a>
-    {% endif %}
-  </nav>
+    </div>
+    <nav class="tb-nav" aria-label="Main">
+      {% if user.is_authenticated %}
+        {% url 'dashboard' as dashboard_url %}
+        <a href="{{ dashboard_url }}" class="{% if '/accounts/dashboard/' in request.path %}on{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Dashboard</a>
+        {% if user.role == "PATIENT" %}
+          <a href="{% url 'application_list' %}" class="{% if request.path|slice:':14' == '/applications/' %}on{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>My applications</a>
+        {% elif user.role == "ADMIN" %}
+          <a href="{% url 'review_list' %}" class="{% if '/applications/review/' in request.path %}on{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9z"/><path d="M7 5H5v16h14V5h-2"/><path d="m9 14 2 2 4-4"/></svg>Review applications</a>
+        {% endif %}
+      {% else %}
+        <a href="{% url 'home' %}" class="{% if request.path == '/' %}on{% endif %}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+      {% endif %}
+    </nav>
+    <div class="tb-right">
+      {% if user.is_authenticated %}
+        <details class="tb-profile">
+          <summary aria-label="Account menu">
+            <span class="tb-avatar">{{ user.first_name|default:user.username|first|upper }}</span>
+            <svg class="tb-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="tb-menu">
+            <div class="tb-who">
+              <b>{% if user.get_full_name %}{{ user.get_full_name }}{% else %}{{ user.username }}{% endif %}</b>
+              <span>{{ user.email }}</span>
+            </div>
+            <a href="{% url 'profile' %}">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Edit profile</a>
+            <form method="post" action="{% url 'logout' %}">
+              {% csrf_token %}
+              <button type="submit">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h4M16 17l5-5-5-5M21 12H9"/></svg>Log out</button>
+            </form>
+          </div>
+        </details>
+      {% else %}
+        <a class="tb-link" href="{% url 'login' %}">Log in</a>
+        <a class="tb-btn" href="{% url 'register' %}">Register</a>
+      {% endif %}
+    </div>
+  </header>
   <main class="page">
     {% if messages %}
       {% for message in messages %}
@@ -49,5 +74,18 @@
     <div class="links"><span>Contact us</span><span>Data Privacy Statement</span><span>Disclaimer</span></div>
     <div class="copy">© 2026 GovGL. Academic project.</div>
   </footer>
+  <script>
+    // Close the account menu when clicking outside it or pressing Escape.
+    document.addEventListener("click", function (event) {
+      document.querySelectorAll(".tb-profile[open]").forEach(function (menu) {
+        if (!menu.contains(event.target)) menu.removeAttribute("open");
+      });
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        document.querySelectorAll(".tb-profile[open]").forEach(function (menu) { menu.removeAttribute("open"); });
+      }
+    });
+  </script>
 </body>
 </html>
