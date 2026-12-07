@@ -195,7 +195,7 @@ applications/  Guarantee Letter applications, document uploads, quotations, revi
 govgl/         project settings and URLs
 templates/     HTML templates, including the custom 400/403/404/500 pages
 static/css/    stylesheet
-docs/          Project Development reports and the Final SRS (PDF)
+docs/          Project Development reports and the Final SDD (PDF)
 build.sh       Render build script (install, collectstatic, migrate, seed_demo)
 render.yaml    Render Blueprint (web service, environment variables)
 ```
