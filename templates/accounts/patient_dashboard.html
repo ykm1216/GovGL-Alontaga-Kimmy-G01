@@ -13,17 +13,93 @@
     <p class="crumb">Patient</p>
     <h1>Welcome, {{ user.first_name|default:user.username }}</h1>
     <hr class="rule">
-    <div class="panel">
-      <h2 class="sec">Account details</h2>
-      <p>Name: {{ user.get_full_name|default:"-" }}</p>
-      <p>E-mail address: {{ user.email }}</p>
-      <p>Mobile no.: {{ user.contact_number|default:"-" }}</p>
+
+    <div class="stats">
+      <a class="stat" href="{% url 'application_list' %}"><span class="stat-num">{{ total }}</span><span class="stat-label">All applications</span></a>
+      <div class="stat"><span class="stat-num">{{ draft_count }}</span><span class="stat-label">Drafts</span></div>
+      <div class="stat stat-pending"><span class="stat-num">{{ pending_count }}</span><span class="stat-label">Waiting for decision</span></div>
+      <div class="stat stat-approved"><span class="stat-num">{{ approved_count }}</span><span class="stat-label">Approved</span></div>
+      <div class="stat stat-rejected"><span class="stat-num">{{ rejected_count }}</span><span class="stat-label">Rejected</span></div>
     </div>
+
+    {% if not total %}
     <div class="panel dashboard-feature">
       <h2 class="sec">Government Guarantee Letter applications</h2>
       <p>Prepare your application, upload the required documents, and track its review status.</p>
       <a class="btn" href="{% url 'application_create' %}">Start an application</a>
-      <a class="btn alt" href="{% url 'application_list' %}">View my applications</a>
+    </div>
+    {% endif %}
+
+    {% if drafts or rejected_documents %}
+    <section class="panel section-panel">
+      <h2 class="sec">Pending requirements</h2>
+      <ul class="todo">
+        {% for application in drafts %}
+        <li>
+          <a href="{% url 'application_detail' application.pk %}">#{{ application.pk }} {{ application.patient_name }}</a>
+          <span class="help">{{ application.get_program_display }}</span>
+          {% if application.missing.count %}
+            <div class="todo-detail">
+              {% if application.missing.documents %}Upload: {{ application.missing.documents|join:", " }}.{% endif %}
+              {% if application.missing.quotations %}Record {{ application.missing.quotations }} more received quotation{{ application.missing.quotations|pluralize }}.{% endif %}
+            </div>
+          {% else %}
+            <div class="todo-detail ok">All requirements are complete. Ready to submit.</div>
+          {% endif %}
+        </li>
+        {% endfor %}
+        {% for document in rejected_documents %}
+        <li>
+          <a href="{% url 'application_detail' document.application_id %}">#{{ document.application_id }}</a>
+          <span class="help">{{ document.get_kind_display }}</span>
+          <div class="todo-detail bad">Rejected by the reviewer{% if document.review_note %}: {{ document.review_note }}{% endif %}</div>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if pending %}
+    <section class="panel section-panel">
+      <h2 class="sec">Waiting for a decision</h2>
+      <div class="scroll">
+        <table>
+          <tr><th>Application</th><th>Program</th><th>Submitted</th><th>Days pending</th><th>Expected decision</th></tr>
+          {% for application in pending %}
+          <tr>
+            <td><a href="{% url 'application_detail' application.pk %}">#{{ application.pk }} {{ application.patient_name }}</a></td>
+            <td>{{ application.get_program_display }}</td>
+            <td>{{ application.timeline.submitted_on|date:"M d, Y" }}</td>
+            <td>{{ application.timeline.days_pending }} day{{ application.timeline.days_pending|pluralize }}</td>
+            <td>{{ application.timeline.expected_on|date:"M d, Y" }}{% if application.timeline.overdue %} <span class="status status-rejected">Past expected date</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if recent %}
+    <section class="panel section-panel">
+      <h2 class="sec">Recent updates</h2>
+      <ul class="recent">
+        {% for application in recent %}
+        <li>
+          <span class="status status-{{ application.status|lower }}">{{ application.get_status_display }}</span>
+          <a href="{% url 'application_detail' application.pk %}">#{{ application.pk }} {{ application.patient_name }}</a>
+          <span class="help">{{ application.get_program_display }} · updated {{ application.updated_at|date:"M d, Y" }}</span>
+          {% if application.admin_note %}<div class="help">Reviewer remarks: {{ application.admin_note }}</div>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    <div class="panel section-panel">
+      <h2 class="sec">Account details</h2>
+      <p>Name: {{ user.get_full_name|default:"-" }}</p>
+      <p>E-mail address: {{ user.email }}</p>
+      <p>Mobile no.: {{ user.contact_number|default:"-" }}</p>
     </div>
   </div>
 </div>

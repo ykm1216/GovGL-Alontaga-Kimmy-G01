@@ -4,12 +4,18 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.db.models import Count, Q
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .decorators import admin_required, patient_required
 from .forms import ProfileForm, RegistrationForm
 from .models import CustomUser
+from applications.models import (
+    GuaranteeApplication,
+    application_timeline,
+    missing_requirements,
+)
 
 
 def register_view(request):
@@ -76,7 +82,50 @@ def dashboard_view(request):
 
 @patient_required
 def patient_dashboard_view(request):
-    return render(request, "accounts/patient_dashboard.html")
+    applications = list(
+        GuaranteeApplication.objects.filter(user=request.user).prefetch_related(
+            "documents", "quotations"
+        )
+    )
+    Status = GuaranteeApplication.Status
+    counts = {status: 0 for status in Status.values}
+    for application in applications:
+        counts[application.status] += 1
+
+    today = timezone.localdate()
+    # Drafts that still need documents or quotations before they can be submitted.
+    drafts = []
+    for application in applications:
+        if application.status == Status.DRAFT:
+            application.missing = missing_requirements(application)
+            drafts.append(application)
+    # Applications waiting for a decision, with how long they have waited.
+    pending = []
+    for application in applications:
+        if application.status in (Status.SUBMITTED, Status.UNDER_REVIEW):
+            application.timeline = application_timeline(application, today)
+            pending.append(application)
+    pending.sort(key=lambda application: application.timeline["days_left"])
+    rejected_documents = [
+        document
+        for application in applications
+        for document in application.documents.all()
+        if document.review_status == document.ReviewStatus.REJECTED
+    ]
+
+    context = {
+        "total": len(applications),
+        "draft_count": counts[Status.DRAFT],
+        "pending_count": counts[Status.SUBMITTED] + counts[Status.UNDER_REVIEW],
+        "approved_count": counts[Status.APPROVED],
+        "rejected_count": counts[Status.REJECTED],
+        "drafts": drafts,
+        "pending": pending,
+        "rejected_documents": rejected_documents,
+        # Applications are ordered newest first by default; show the latest changes.
+        "recent": sorted(applications, key=lambda application: application.updated_at, reverse=True)[:5],
+    }
+    return render(request, "accounts/patient_dashboard.html", context)
 
 
 @admin_required
