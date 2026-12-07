@@ -19,6 +19,7 @@
       <p><strong>Diagnosis:</strong> {{ application.diagnosis }}</p>
       <p><strong>Amount requested:</strong> PHP {{ application.amount_requested|floatformat:2 }}</p>
     </section>
+    {% include "applications/_timeline.html" %}
     <section class="panel section-panel">
       <h2 class="sec">Documents</h2>
       {% for item in checklist %}
@@ -60,6 +61,7 @@
         </table>
       </div>
       {% else %}<p>No quotations recorded.</p>{% endif %}
+      {% include "applications/_comparison.html" %}
     </section>
     <section class="panel section-panel">
       <h2 class="sec">Decision</h2>

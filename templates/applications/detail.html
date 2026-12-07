@@ -22,6 +22,8 @@
       {% if application.submitted_at %}<p><strong>Submitted:</strong> {{ application.submitted_at|date:"M d, Y" }}</p>{% endif %}
     </div>
 
+    {% include "applications/_timeline.html" %}
+
     <section class="panel section-panel">
       <h2 class="sec">Document checklist</h2>
       <p class="help">Files must be PDF, JPG, or PNG and 5 MB or smaller.</p>
@@ -79,6 +81,7 @@
         </table>
       </div>
       {% else %}<p>No quotations recorded.</p>{% endif %}
+      {% include "applications/_comparison.html" %}
       {% if application.status == "DRAFT" %}
       <form class="quote-form" method="post" enctype="multipart/form-data" action="{% url 'quotation_create' application.pk %}">
         {% csrf_token %}

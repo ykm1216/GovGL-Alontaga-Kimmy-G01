@@ -23,6 +23,8 @@ from .models import (
     ApplicationDocument,
     ApplicationQuotation,
     GuaranteeApplication,
+    application_timeline,
+    quotation_comparison,
     required_document_kinds,
     required_quotation_count,
 )
@@ -71,7 +73,10 @@ def can_download(user, application):
 
 @patient_required
 def application_list_view(request):
-    applications = GuaranteeApplication.objects.filter(user=request.user)
+    applications = list(GuaranteeApplication.objects.filter(user=request.user))
+    today = timezone.localdate()
+    for application in applications:
+        application.timeline = application_timeline(application, today)
     return render(request, "applications/list.html", {"applications": applications})
 
 
@@ -112,6 +117,10 @@ def application_detail_view(request, application_id):
     context = {
         "application": application,
         "checklist": checklist,
+        "timeline": application_timeline(application),
+        "comparison": quotation_comparison(
+            application.quotations.all(), application.amount_requested
+        ),
         "document_upload_form": DocumentUploadForm(),
         "quotation_form": ApplicationQuotationForm(),
         "required_quotes": required_quotation_count(application.assistance_type),
@@ -335,12 +344,17 @@ def application_submit_view(request, application_id):
 
 @admin_required
 def review_list_view(request):
-    applications = GuaranteeApplication.objects.filter(
-        status__in=(
-            GuaranteeApplication.Status.SUBMITTED,
-            GuaranteeApplication.Status.UNDER_REVIEW,
-        )
-    ).select_related("user")
+    applications = list(
+        GuaranteeApplication.objects.filter(
+            status__in=(
+                GuaranteeApplication.Status.SUBMITTED,
+                GuaranteeApplication.Status.UNDER_REVIEW,
+            )
+        ).select_related("user")
+    )
+    today = timezone.localdate()
+    for application in applications:
+        application.timeline = application_timeline(application, today)
     return render(request, "applications/review_list.html", {"applications": applications})
 
 
@@ -375,6 +389,10 @@ def review_detail_view(request, application_id):
             "application": application,
             "checklist": checklist,
             "review_form": review_form,
+            "timeline": application_timeline(application),
+            "comparison": quotation_comparison(
+                application.quotations.all(), application.amount_requested
+            ),
         },
     )
 
