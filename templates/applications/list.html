@@ -19,7 +19,7 @@
       {% if applications %}
         <div class="scroll">
           <table>
-            <tr><th>Application</th><th>Program</th><th>Patient</th><th>Hospital</th><th>Status</th><th>Updated</th><th></th></tr>
+            <tr><th>Application</th><th>Program</th><th>Patient</th><th>Hospital</th><th>Status</th><th>Days pending</th><th>Updated</th><th></th></tr>
             {% for application in applications %}
             <tr>
               <td>#{{ application.pk }}</td>
@@ -27,6 +27,7 @@
               <td>{{ application.patient_name }}</td>
               <td>{{ application.hospital }}</td>
               <td><span class="status status-{{ application.status|lower }}">{{ application.get_status_display }}</span></td>
+              <td>{% if application.timeline.days_pending is not None %}{{ application.timeline.days_pending }} day{{ application.timeline.days_pending|pluralize }}{% if application.timeline.overdue %} <span class="status status-rejected">Past expected date</span>{% endif %}{% elif application.timeline.days_to_decision is not None %}<span class="help">Decided in {{ application.timeline.days_to_decision }} day{{ application.timeline.days_to_decision|pluralize }}</span>{% else %}-{% endif %}</td>
               <td>{{ application.updated_at|date:"M d, Y" }}</td>
               <td><a href="{% url 'application_detail' application.pk %}">Open</a></td>
             </tr>

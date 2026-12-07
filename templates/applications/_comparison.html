@@ -1,0 +1,31 @@
+{% if comparison %}
+<div class="compare">
+  <h3>Price comparison of received quotations</h3>
+  <div class="compare-stats">
+    <div><span>Lowest</span><b>PHP {{ comparison.lowest.amount|floatformat:2 }}</b><small>{{ comparison.lowest.supplier }}</small></div>
+    <div><span>Highest</span><b>PHP {{ comparison.highest.amount|floatformat:2 }}</b><small>{{ comparison.highest.supplier }}</small></div>
+    <div><span>Average</span><b>PHP {{ comparison.average|floatformat:2 }}</b></div>
+    <div><span>Price gap</span><b>PHP {{ comparison.gap|floatformat:2 }}</b><small>{{ comparison.gap_percent }}% below the highest</small></div>
+  </div>
+  <div class="scroll">
+    <table>
+      <tr><th>Supplier</th><th>Items</th><th>Amount</th><th>Compared with lowest</th></tr>
+      {% for row in comparison.rows %}
+      <tr{% if row.is_lowest %} class="best"{% endif %}>
+        <td>{{ row.quotation.supplier }}{% if row.is_lowest %} <span class="status status-approved">Lowest</span>{% endif %}</td>
+        <td>{{ row.quotation.items }}</td>
+        <td>PHP {{ row.quotation.amount|floatformat:2 }}</td>
+        <td>{% if row.is_lowest %}-{% else %}+ PHP {{ row.above_lowest|floatformat:2 }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% if comparison.lowest_vs_requested is not None %}
+    {% if comparison.lowest_vs_requested >= 0 %}
+      <p class="help">The lowest quotation is PHP {{ comparison.lowest_vs_requested|floatformat:2 }} below the amount requested (PHP {{ application.amount_requested|floatformat:2 }}).</p>
+    {% else %}
+      <p class="err">The lowest quotation is higher than the amount requested (PHP {{ application.amount_requested|floatformat:2 }}).</p>
+    {% endif %}
+  {% endif %}
+</div>
+{% endif %}

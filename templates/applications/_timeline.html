@@ -1,0 +1,24 @@
+<section class="panel section-panel">
+  <h2 class="sec">Application timeline</h2>
+  <ol class="steps">
+    <li class="done"><b>Created</b><span>{{ application.created_at|date:"M d, Y" }}</span></li>
+    <li class="{% if timeline.submitted_on %}done{% endif %}"><b>Submitted</b><span>{% if timeline.submitted_on %}{{ timeline.submitted_on|date:"M d, Y" }}{% else %}Not yet{% endif %}</span></li>
+    <li class="{% if application.status == 'UNDER_REVIEW' or timeline.decided_on %}done{% elif timeline.submitted_on %}now{% endif %}"><b>Under review</b><span>{% if application.status == 'UNDER_REVIEW' %}In progress{% elif timeline.decided_on %}Done{% elif timeline.submitted_on %}Waiting{% else %}-{% endif %}</span></li>
+    <li class="{% if timeline.decided_on %}done{% endif %}"><b>{% if application.status == 'APPROVED' %}Approved{% elif application.status == 'REJECTED' %}Rejected{% else %}Decision{% endif %}</b><span>{% if timeline.decided_on %}{{ timeline.decided_on|date:"M d, Y" }}{% elif timeline.expected_on %}Expected by {{ timeline.expected_on|date:"M d, Y" }}{% else %}-{% endif %}</span></li>
+  </ol>
+  {% if timeline.days_pending is not None %}
+    <p class="timeline-note{% if timeline.overdue %} overdue{% endif %}">
+      Pending for <b>{{ timeline.days_pending }} day{{ timeline.days_pending|pluralize }}</b>.
+      {% if timeline.overdue %}
+        The expected decision date ({{ timeline.expected_on|date:"M d, Y" }}) has passed. Follow up with the agency.
+      {% else %}
+        Decision expected in about {{ timeline.days_left }} day{{ timeline.days_left|pluralize }} ({{ timeline.expected_on|date:"M d, Y" }}).
+      {% endif %}
+    </p>
+  {% elif timeline.days_to_decision is not None %}
+    <p class="timeline-note">Decided {{ timeline.days_to_decision }} day{{ timeline.days_to_decision|pluralize }} after submission.</p>
+  {% else %}
+    <p class="timeline-note">The timeline starts when you submit the application.</p>
+  {% endif %}
+  <p class="help">Estimated processing time for {{ application.get_program_display }}: about {{ timeline.processing_days }} days from submission. This is an estimate for reference only.</p>
+</section>
